@@ -1,0 +1,126 @@
+name: Manual Release Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag (e.g., v1.2-clone1)'
+        required: true
+        type: string
+      release_notes:
+        description: 'Release notes'
+        required: false
+        type: string
+        default: ''
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v6.0.2
+      with:
+        fetch-depth: 0
+
+    - name: Generate Changelog
+      id: changelog
+      run: |
+        # Find the most recent tag
+        PREVIOUS_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+
+        echo "Previous Tag: $PREVIOUS_TAG"
+
+        if [ -z "$PREVIOUS_TAG" ]; then
+          echo "No previous tag found. Getting all logs."
+          CHANGELOG=$(git log --pretty=format:"- %s (%h)" --no-merges)
+        else
+          echo "Getting logs between $PREVIOUS_TAG and HEAD"
+          CHANGELOG=$(git log --pretty=format:"- %s (%h)" "$PREVIOUS_TAG..HEAD" --no-merges)
+        fi
+
+        # Escape for GITHUB_OUTPUT
+        echo "changelog<<EOF" >> $GITHUB_OUTPUT
+        echo "$CHANGELOG" >> $GITHUB_OUTPUT
+        echo "EOF" >> $GITHUB_OUTPUT
+        echo "previous_tag=$PREVIOUS_TAG" >> $GITHUB_OUTPUT
+
+    - name: Set up Java environment
+      uses: actions/setup-java@97c5a5e13aa773f277f72c1287dda3c789f1366c # v5.2.0
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - name: Set up Gradle environment
+      uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
+      with:
+        gradle-version: '9.1.0'
+
+    - name: Grant execute permission for gradlew
+      run: chmod +x gradlew
+
+    - name: Decode keystore
+      env:
+        KEYSTORE_ENC_PASS: ${{ secrets.KEYSTORE_ENC_PASS }}
+      run: |
+        if [ -n "$KEYSTORE_ENC_PASS" ]; then
+          openssl enc -d -aes-256-cbc -pbkdf2 -in usagi-clone-release.keystore.enc -out release.keystore -pass env:KEYSTORE_ENC_PASS
+        else
+          echo "No keystore found, creating debug keystore"
+          keytool -genkey -v -keystore release.keystore -alias release \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass password -keypass password \
+            -dname "CN=Debug, OU=Debug, O=Debug, L=Debug, S=Debug, C=US"
+        fi
+
+    - name: Build Release APK
+      run: |
+        ./gradlew assembleRelease --no-daemon --stacktrace \
+          -PRELEASE_STORE_FILE=../release.keystore \
+          -PRELEASE_STORE_PASSWORD="${{ secrets.KEYSTORE_PASSWORD || 'password' }}" \
+          -PRELEASE_KEY_ALIAS="${{ secrets.KEY_ALIAS || 'release' }}" \
+          -PRELEASE_KEY_PASSWORD="${{ secrets.KEY_PASSWORD || 'password' }}"
+
+    - name: Get version info
+      id: version
+      run: |
+        VERSION_NAME=$(grep -m1 "versionName" app/build.gradle | sed -E "s/.*'([^']+)'.*/\1/")
+        VERSION_CODE=$(grep -m1 "versionCode" app/build.gradle | grep -oE "[0-9]+")
+        echo "version_name=$VERSION_NAME" >> $GITHUB_OUTPUT
+        echo "version_code=$VERSION_CODE" >> $GITHUB_OUTPUT
+        echo "Version: $VERSION_NAME ($VERSION_CODE)"
+
+    - name: List build outputs
+      run: |
+        echo "Listing APK outputs:"
+        find app/build/outputs/apk -name "*.apk" -type f
+
+    - name: Collect Release APKs
+      id: assets
+      run: |
+        mkdir -p release
+        shopt -s nullglob
+        APK_FILES=(app/build/outputs/apk/release/*.apk)
+        if [ ${#APK_FILES[@]} -eq 0 ]; then
+          echo "Error: No APK file found in app/build/outputs/apk/release"
+          exit 1
+        fi
+
+        for apk in "${APK_FILES[@]}"; do
+          cp "$apk" "release/Usagi-${{ steps.version.outputs.version_name }}-release.apk"
+        done
+
+    - name: Create Release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: ${{ inputs.release_tag }}
+        name: Usagi Clone ${{ steps.version.outputs.version_name }}
+        files: |
+          release/*.apk
+        body: ${{ inputs.release_notes != '' && inputs.release_notes || steps.changelog.outputs.changelog }}
+        draft: false
+        prerelease: false
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
