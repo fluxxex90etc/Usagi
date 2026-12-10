@@ -50,12 +50,6 @@
         android:key="userdata"
         android:title="@string/backup_restore" />
 
-    <Preference
-        android:icon="@drawable/ic_play"
-        android:key="video"
-        android:summary="@string/video_beta_summary"
-        android:title="@string/video_beta" />
-
     <PreferenceScreen
         android:fragment="org.draken.usagi.settings.about.AboutSettingsFragment"
         android:icon="@drawable/ic_info_outline"
