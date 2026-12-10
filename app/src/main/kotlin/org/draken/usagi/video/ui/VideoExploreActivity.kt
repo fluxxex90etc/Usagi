@@ -1,6 +1,9 @@
 package org.draken.usagi.video.ui
 
 import android.os.Bundle
+import android.view.View
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import dagger.hilt.android.AndroidEntryPoint
 import org.draken.usagi.R
 import org.draken.usagi.core.ui.BaseActivity
@@ -25,5 +28,19 @@ class VideoExploreActivity : BaseActivity<ActivityVideoExploreBinding>() {
 				.replace(R.id.container, VideoExploreFragment())
 				.commit()
 		}
+	}
+
+	/**
+	 * System bars (BaseActivity is edge-to-edge): keep the toolbar below the
+	 * status bar. The insets are returned unconsumed so VideoExploreFragment
+	 * can pad its own content.
+	 */
+	override fun onApplyWindowInsets(
+		v: View,
+		insets: WindowInsetsCompat,
+	): WindowInsetsCompat {
+		val barsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+		viewBinding.toolbar.updatePadding(top = barsInsets.top)
+		return insets
 	}
 }
