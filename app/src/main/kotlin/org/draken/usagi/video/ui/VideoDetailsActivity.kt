@@ -23,6 +23,7 @@ import org.draken.usagi.core.ui.dialog.buildAlertDialog
 import org.draken.usagi.core.util.ext.observe
 import org.draken.usagi.core.util.ext.observeEvent
 import org.draken.usagi.core.util.ext.textAndVisible
+import org.draken.usagi.video.resumePositionMs
 import org.draken.usagi.databinding.ActivityVideoDetailsBinding
 
 /**
@@ -76,6 +77,12 @@ class VideoDetailsActivity : BaseActivity<ActivityVideoDetailsBinding>() {
 			SnackbarErrorObserver(viewBinding.scrollView, null),
 		)
 		viewModel.videosEvent.observeEvent(this, ::showVideosDialog)
+	}
+
+	override fun onResume() {
+		super.onResume()
+		// The player may have saved a new position while this was behind it.
+		viewModel.refreshHistory()
 	}
 
 	override fun onDestroy() {
@@ -150,10 +157,22 @@ class VideoDetailsActivity : BaseActivity<ActivityVideoDetailsBinding>() {
 			Toast.makeText(this, R.string.video_no_videos, Toast.LENGTH_SHORT).show()
 			return
 		}
+		val episode = lastEpisode
+		val resumePositionMs = episode?.let { ep ->
+			viewModel.history.value.find { it.episodeUrl == ep.url }?.resumePositionMs() ?: 0L
+		} ?: 0L
 		buildAlertDialog(this) {
 			setTitle(R.string.video_choose_quality)
 			setItems(playable.map { it.displayLabel() }.toTypedArray()) { _, which ->
-				router.openVideoPlayer(playable, which, lastEpisode?.name)
+				router.openVideoPlayer(
+					playable,
+					which,
+					episode?.name,
+					viewModel.sourceId,
+					viewModel.anime.value,
+					episode,
+					resumePositionMs,
+				)
 			}
 			setNegativeButton(R.string.close, null)
 		}.show()
