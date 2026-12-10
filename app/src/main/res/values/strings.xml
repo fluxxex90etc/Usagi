@@ -971,8 +971,7 @@
 	<string name="hold_to_scroll">Hold to scroll</string>
 	<!--Video-->
 	<string name="video">Video</string>
-	<string name="video_beta">Video (beta)</string>
-	<string name="video_beta_summary">Browse and watch anime from video extensions</string>
+	<string name="video_watch">Nonton</string>
 	<string name="video_no_sources_text">Install a video extension first (e.g. NontonAnimeID) to browse anime.</string>
 	<string name="video_no_results">Nothing found</string>
 	<string name="video_episodes">Episodes</string>
