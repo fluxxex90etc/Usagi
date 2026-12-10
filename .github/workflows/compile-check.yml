@@ -36,7 +36,7 @@ jobs:
                 run: ./gradlew assembleRelease --rerun-tasks
 
             -   name: Upload APK artifact 📦
-                uses: actions/upload-artifact@ea165f8d65b6e75b541a38a1c9d671a55c1e90 # v4.6.2
+                uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
                 with:
                     name: Usagi-video-compile-check
                     path: app/build/outputs/apk/release/*.apk
