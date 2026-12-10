@@ -19,8 +19,8 @@ android {
 		applicationId 'org.draken.usagi.clone'
 		minSdk = 21
 		targetSdk = 37
-		versionCode = 23
-		versionName = '1.2-clone1'
+		versionCode = 24
+		versionName = '1.2-clone-video1'
 		generatedDensities = []
 		testInstrumentationRunner 'org.draken.usagi.HiltTestRunner'
 		ksp {
