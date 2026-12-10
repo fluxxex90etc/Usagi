@@ -22,6 +22,7 @@ import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.findFragment
 import androidx.lifecycle.LifecycleOwner
 import dagger.hilt.android.EntryPointAccessors
+import eu.kanade.tachiyomi.animesource.model.SAnime
 import org.draken.usagi.BuildConfig
 import org.draken.usagi.R
 import org.draken.usagi.alternatives.ui.AlternativesActivity
@@ -101,6 +102,8 @@ import org.draken.usagi.stats.ui.StatsActivity
 import org.draken.usagi.stats.ui.sheet.MangaStatsSheet
 import org.draken.usagi.suggestions.ui.SuggestionsActivity
 import org.draken.usagi.tracker.ui.updates.UpdatesActivity
+import org.draken.usagi.video.ui.VideoDetailsActivity
+import org.draken.usagi.video.ui.VideoExploreActivity
 import tsuki.model.Manga
 import tsuki.model.MangaListFilter
 import tsuki.model.MangaPage
@@ -234,6 +237,14 @@ class AppRouter private constructor(
 	}
 
 	fun openSourcesCatalog() = startActivity(SourcesCatalogActivity::class.java)
+
+	/** Video section (B4). The bottom-nav tab is B6's job; until then the
+	 * explore screen is reached from Settings → Video (beta). */
+	fun openVideoExplore() = startActivity(VideoExploreActivity::class.java)
+
+	fun openVideoDetails(sourceId: Long, anime: SAnime) {
+		startActivity(VideoDetailsActivity.newIntent(contextOrNull() ?: return, sourceId, anime))
+	}
 
 	fun openPluginCatalog(
 		repositoryUrl: String,
