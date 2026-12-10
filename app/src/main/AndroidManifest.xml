@@ -131,6 +131,9 @@
 			android:name="org.draken.usagi.video.ui.VideoDetailsActivity"
 			android:exported="false" />
 		<activity
+			android:name="org.draken.usagi.video.ui.VideoPlayerActivity"
+			android:exported="false" />
+		<activity
 			android:name="org.draken.usagi.reader.ui.ReaderActivity"
 			android:exported="true">
 			<intent-filter>
