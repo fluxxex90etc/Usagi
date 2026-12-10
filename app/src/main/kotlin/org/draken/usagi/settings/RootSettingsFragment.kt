@@ -9,7 +9,6 @@ import androidx.preference.Preference
 import dagger.hilt.android.AndroidEntryPoint
 import org.draken.usagi.BuildConfig
 import org.draken.usagi.R
-import org.draken.usagi.core.nav.router
 import org.draken.usagi.core.prefs.AppSettings
 import org.draken.usagi.core.ui.BasePreferenceFragment
 import org.draken.usagi.core.util.ext.addMenuProvider
@@ -27,12 +26,6 @@ class RootSettingsFragment : BasePreferenceFragment(0) {
 		rootKey: String?,
 	) {
 		addPreferencesFromResource(R.xml.pref_root)
-		// Video (beta) — temporary entry point for the video section (B4).
-		// The bottom-nav tab is B6's job.
-		findPreference<Preference>("video")?.setOnPreferenceClickListener {
-			router.openVideoExplore()
-			true
-		}
 		bindPreferenceSummary("appearance", R.string.theme, R.string.list_mode, R.string.language)
 		bindPreferenceSummary("reader", R.string.read_mode, R.string.scale_mode, R.string.switch_pages)
 		bindPreferenceSummary("network", R.string.storage_usage, R.string.proxy, R.string.prefetch_content)
