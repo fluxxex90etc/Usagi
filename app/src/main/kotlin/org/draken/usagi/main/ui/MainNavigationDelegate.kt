@@ -66,6 +66,7 @@ import org.draken.usagi.main.ui.nav.ScrollListener
 import org.draken.usagi.suggestions.ui.SuggestionsFragment
 import org.draken.usagi.tracker.ui.feed.FeedFragment
 import org.draken.usagi.tracker.ui.updates.UpdatesFragment
+import org.draken.usagi.video.ui.VideoExploreFragment
 import java.util.LinkedList
 import androidx.appcompat.R as appcompatR
 import com.google.android.material.R as materialR
@@ -267,6 +268,7 @@ class MainNavigationDelegate(
 				R.id.nav_suggestions -> SuggestionsFragment::class.java
 				R.id.nav_bookmarks -> AllBookmarksFragment::class.java
 				R.id.nav_updated -> UpdatesFragment::class.java
+				R.id.nav_watch -> VideoExploreFragment::class.java
 				else -> return false
 			}
 		if (!setPrimaryFragment(newFragment)) {
@@ -331,6 +333,7 @@ class MainNavigationDelegate(
 			is SuggestionsFragment -> R.id.nav_suggestions
 			is AllBookmarksFragment -> R.id.nav_bookmarks
 			is UpdatesFragment -> R.id.nav_updated
+			is VideoExploreFragment -> R.id.nav_watch
 			else -> 0
 		}
 
