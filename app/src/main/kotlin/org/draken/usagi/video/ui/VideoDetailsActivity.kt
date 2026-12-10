@@ -13,9 +13,11 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import org.draken.usagi.R
 import org.draken.usagi.core.exceptions.resolve.SnackbarErrorObserver
+import org.draken.usagi.core.nav.router
 import org.draken.usagi.core.ui.BaseActivity
 import org.draken.usagi.core.ui.dialog.buildAlertDialog
 import org.draken.usagi.core.util.ext.observe
@@ -28,19 +30,21 @@ import org.draken.usagi.databinding.ActivityVideoDetailsBinding
  * [org.draken.usagi.details.ui.DetailsActivity] in shape — cover, title,
  * synopsis, episode list — but only what the video section needs: a
  * favourite toggle backed by the B3 DAO, a resume hint per episode, and a
- * quality list dialog on episode tap (playback itself is B5).
+ * quality list dialog on episode tap (tapping a quality opens the B5 player).
  */
 @AndroidEntryPoint
 class VideoDetailsActivity : BaseActivity<ActivityVideoDetailsBinding>() {
 
 	private val viewModel: VideoDetailsViewModel by viewModels()
 	private var episodeAdapter: VideoEpisodeAdapter? = null
+	private var lastEpisode: SEpisode? = null
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		setContentView(ActivityVideoDetailsBinding.inflate(layoutInflater))
 		setDisplayHomeAsUp(isEnabled = true, showUpAsClose = false)
 		episodeAdapter = VideoEpisodeAdapter { episode ->
+			lastEpisode = episode
 			viewModel.loadVideos(episode)
 		}
 		with(viewBinding.recyclerViewEpisodes) {
@@ -137,22 +141,19 @@ class VideoDetailsActivity : BaseActivity<ActivityVideoDetailsBinding>() {
 	/**
 	 * Quality/hosters list for the tapped episode (B4 proof that
 	 * [VideoDetailsViewModel.loadVideos] works end-to-end). Tapping a quality
-	 * only notes that playback lands in B5.
+	 * opens the B5 player with the whole list so the quality can be switched
+	 * in-player. Videos without a playable URL are left out of the list.
 	 */
 	private fun showVideosDialog(videos: List<Video>) {
-		if (videos.isEmpty()) {
+		val playable = videos.filter { it.videoUrl.isNotBlank() && it.videoUrl != "null" }
+		if (playable.isEmpty()) {
 			Toast.makeText(this, R.string.video_no_videos, Toast.LENGTH_SHORT).show()
 			return
 		}
 		buildAlertDialog(this) {
 			setTitle(R.string.video_choose_quality)
-			setItems(videos.map { it.displayLabel() }.toTypedArray()) { _, which ->
-				val video = videos[which]
-				Toast.makeText(
-					this@VideoDetailsActivity,
-					getString(R.string.video_player_coming_soon, video.displayLabel()),
-					Toast.LENGTH_SHORT,
-				).show()
+			setItems(playable.map { it.displayLabel() }.toTypedArray()) { _, which ->
+				router.openVideoPlayer(playable, which, lastEpisode?.name)
 			}
 			setNegativeButton(R.string.close, null)
 		}.show()
@@ -166,11 +167,6 @@ class VideoDetailsActivity : BaseActivity<ActivityVideoDetailsBinding>() {
 		SAnime.CANCELLED -> getString(R.string.video_status_cancelled)
 		SAnime.ON_HIATUS -> getString(R.string.video_status_on_hiatus)
 		else -> getString(R.string.video_status_unknown)
-	}
-
-	private fun Video.displayLabel(): String {
-		val base = videoTitle.ifBlank { "Video" }
-		return if (resolution != null) "$base (${resolution}p)" else base
 	}
 
 	companion object {
