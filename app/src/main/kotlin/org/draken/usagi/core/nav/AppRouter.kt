@@ -23,6 +23,7 @@ import androidx.fragment.app.findFragment
 import androidx.lifecycle.LifecycleOwner
 import dagger.hilt.android.EntryPointAccessors
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.Video
 import org.draken.usagi.BuildConfig
 import org.draken.usagi.R
 import org.draken.usagi.alternatives.ui.AlternativesActivity
@@ -104,6 +105,7 @@ import org.draken.usagi.suggestions.ui.SuggestionsActivity
 import org.draken.usagi.tracker.ui.updates.UpdatesActivity
 import org.draken.usagi.video.ui.VideoDetailsActivity
 import org.draken.usagi.video.ui.VideoExploreActivity
+import org.draken.usagi.video.ui.VideoPlayerActivity
 import tsuki.model.Manga
 import tsuki.model.MangaListFilter
 import tsuki.model.MangaPage
@@ -244,6 +246,14 @@ class AppRouter private constructor(
 
 	fun openVideoDetails(sourceId: Long, anime: SAnime) {
 		startActivity(VideoDetailsActivity.newIntent(contextOrNull() ?: return, sourceId, anime))
+	}
+
+	/** Video player (B5): whole quality list travels with the intent so the
+	 * quality can be switched in-player. */
+	fun openVideoPlayer(videos: List<Video>, selectedIndex: Int, title: String?) {
+		startActivity(
+			VideoPlayerActivity.newIntent(contextOrNull() ?: return, videos, selectedIndex, title),
+		)
 	}
 
 	fun openPluginCatalog(
