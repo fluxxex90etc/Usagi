@@ -1,0 +1,43 @@
+name: Compile check (video)
+
+# B1 spike: compile-only check for the `video` branch.
+# Manually dispatched. Builds the release APK and uploads it as an artifact.
+# Creates NO release and NO tag. The APK is unsigned (no keystore secrets),
+# which is fine for a compile check.
+#
+# Setup mirrors .github/workflows/test-on-push.yml (JDK 17 Temurin, Gradle 9.1.0).
+
+on:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    compile-check:
+        runs-on: ubuntu-latest
+        timeout-minutes: 120
+        steps:
+            -   name: Checkout repository 🌏
+                uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v6.0.2
+
+            -   name: Set up Java enviroment 🔧
+                uses: actions/setup-java@97c5a5e13aa773f277f72c1287dda3c789f1366c # v5.2.0
+                with:
+                    java-version: '17'
+                    distribution: 'temurin'
+
+            -   name: Set up Gradle enviroment 📦
+                uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
+                with:
+                    gradle-version: '9.1.0'
+
+            -   name: Build release app 🚀
+                run: ./gradlew assembleRelease --rerun-tasks
+
+            -   name: Upload APK artifact 📦
+                uses: actions/upload-artifact@ea165f8d65b6e75b541a38a1c9d671a55c1e90 # v4.6.2
+                with:
+                    name: Usagi-video-compile-check
+                    path: app/build/outputs/apk/release/*.apk
+                    if-no-files-found: error
