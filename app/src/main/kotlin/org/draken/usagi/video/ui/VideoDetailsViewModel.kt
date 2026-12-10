@@ -76,6 +76,14 @@ class VideoDetailsViewModel @Inject constructor(
 		}
 	}
 
+	/** Re-reads the watched rows (the player may have saved while away). */
+	fun refreshHistory() {
+		val anime = _anime.value ?: return
+		launchJob(Dispatchers.IO) {
+			_history.value = historyDao.findForAnime(sourceId, anime.url)
+		}
+	}
+
 	fun toggleFavourite() {
 		val anime = _anime.value ?: return
 		launchJob(Dispatchers.IO) {
