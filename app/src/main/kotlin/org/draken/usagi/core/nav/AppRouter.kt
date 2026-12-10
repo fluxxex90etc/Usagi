@@ -104,6 +104,7 @@ import org.draken.usagi.stats.ui.sheet.MangaStatsSheet
 import org.draken.usagi.suggestions.ui.SuggestionsActivity
 import org.draken.usagi.tracker.ui.updates.UpdatesActivity
 import org.draken.usagi.video.ui.VideoDetailsActivity
+import org.draken.usagi.video.ui.VideoExtensionsActivity
 import org.draken.usagi.video.ui.VideoPlayerActivity
 import tsuki.model.Manga
 import tsuki.model.MangaListFilter
@@ -249,6 +250,11 @@ class AppRouter private constructor(
 		startActivity(
 			VideoPlayerActivity.newIntent(contextOrNull() ?: return, videos, selectedIndex, title),
 		)
+	}
+
+	/** Video extensions installer (B7): repo list + APK install. */
+	fun openVideoExtensions() {
+		startActivity(VideoExtensionsActivity::class.java)
 	}
 
 	fun openPluginCatalog(
