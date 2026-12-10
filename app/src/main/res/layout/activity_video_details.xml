@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	xmlns:tools="http://schemas.android.com/tools"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:orientation="vertical">
+
+	<com.google.android.material.appbar.MaterialToolbar
+		android:id="@+id/toolbar"
+		android:layout_width="match_parent"
+		android:layout_height="?attr/actionBarSize" />
+
+	<androidx.core.widget.NestedScrollView
+		android:id="@+id/scrollView"
+		android:layout_width="match_parent"
+		android:layout_height="0dp"
+		android:layout_weight="1"
+		android:clipToPadding="false"
+		android:scrollbars="vertical">
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:orientation="vertical"
+			android:paddingBottom="@dimen/list_spacing_normal">
+
+			<LinearLayout
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:orientation="horizontal"
+				android:padding="@dimen/list_spacing_normal">
+
+				<org.draken.usagi.image.ui.CoverImageView
+					android:id="@+id/imageView_cover"
+					android:layout_width="120dp"
+					android:layout_height="wrap_content"
+					android:background="?colorSurfaceContainer"
+					app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Usagi.Cover"
+					tools:ignore="ContentDescription"
+					tools:src="@tools:sample/backgrounds/scenic[5]" />
+
+				<LinearLayout
+					android:layout_width="0dp"
+					android:layout_height="wrap_content"
+					android:layout_marginStart="@dimen/list_spacing_normal"
+					android:layout_weight="1"
+					android:orientation="vertical">
+
+					<TextView
+						android:id="@+id/textView_title"
+						android:layout_width="match_parent"
+						android:layout_height="wrap_content"
+						android:textAppearance="?attr/textAppearanceTitleLarge"
+						tools:text="@tools:sample/lorem" />
+
+					<TextView
+						android:id="@+id/textView_source"
+						android:layout_width="match_parent"
+						android:layout_height="wrap_content"
+						android:layout_marginTop="@dimen/margin_small"
+						android:textAppearance="?attr/textAppearanceBodyMedium"
+						tools:text="NontonAnimeID" />
+
+					<TextView
+						android:id="@+id/textView_status"
+						android:layout_width="match_parent"
+						android:layout_height="wrap_content"
+						android:textAppearance="?attr/textAppearanceBodyMedium"
+						tools:text="Ongoing" />
+
+					<TextView
+						android:id="@+id/textView_genre"
+						android:layout_width="match_parent"
+						android:layout_height="wrap_content"
+						android:textAppearance="?attr/textAppearanceBodySmall"
+						tools:text="Action • Adventure" />
+
+					<com.google.android.material.button.MaterialButton
+						android:id="@+id/button_favorite"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:layout_marginTop="@dimen/margin_small"
+						android:text="@string/add_to_favourites"
+						app:icon="@drawable/ic_heart_outline" />
+
+				</LinearLayout>
+
+			</LinearLayout>
+
+			<TextView
+				android:id="@+id/textView_description"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:paddingHorizontal="@dimen/list_spacing_normal"
+				android:textAppearance="?attr/textAppearanceBodyMedium"
+				tools:text="@tools:sample/lorem[10]" />
+
+			<TextView
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="@dimen/margin_normal"
+				android:paddingHorizontal="@dimen/list_spacing_normal"
+				android:text="@string/video_episodes"
+				android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+			<androidx.recyclerview.widget.RecyclerView
+				android:id="@+id/recyclerView_episodes"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:nestedScrollingEnabled="false" />
+
+			<ProgressBar
+				android:id="@+id/progressBar"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_horizontal"
+				android:layout_marginTop="@dimen/margin_normal"
+				android:visibility="gone" />
+
+			<TextView
+				android:id="@+id/textView_empty"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_horizontal"
+				android:layout_marginTop="@dimen/margin_normal"
+				android:padding="@dimen/list_spacing_normal"
+				android:text="@string/video_no_results"
+				android:textAppearance="?attr/textAppearanceBodyLarge"
+				android:visibility="gone" />
+
+		</LinearLayout>
+
+	</androidx.core.widget.NestedScrollView>
+
+</LinearLayout>
