@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -21,13 +23,24 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import dagger.hilt.android.AndroidEntryPoint
+import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.SerializableVideo.Companion.serialize
 import eu.kanade.tachiyomi.animesource.model.SerializableVideo.Companion.toVideoList
 import eu.kanade.tachiyomi.animesource.model.Video
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import org.draken.usagi.R
 import org.draken.usagi.core.ui.BaseActivity
 import org.draken.usagi.databinding.ActivityVideoPlayerBinding
+import org.draken.usagi.video.data.VideoHistoryDao
+import org.draken.usagi.video.data.VideoHistoryEntity
+import org.draken.usagi.video.isFinishedPosition
+import javax.inject.Inject
 
 /**
  * Media3 video player for the video section (B5).
@@ -41,9 +54,11 @@ import org.draken.usagi.databinding.ActivityVideoPlayerBinding
  * selectable through the PlayerView controller; a subtitle track that fails
  * to load never stops the video itself.
  *
- * No history is written here — B8 reads [currentPositionMs] and owns the
- * resume flow. Rotation keeps the current quality + position via
- * `savedInstanceState`.
+ * Watch history is written here (B8): the position is saved every
+ * [SAVE_INTERVAL_MS] while playing and once when the player is left, into
+ * [VideoHistoryDao]; the resume position arrives via the intent
+ * ([EXTRA_RESUME_POSITION]) and is applied on a fresh start. Rotation keeps
+ * the current quality + position via `savedInstanceState`.
  */
 @OptIn(UnstableApi::class)
 @AndroidEntryPoint
@@ -58,7 +73,32 @@ class VideoPlayerActivity : BaseActivity<ActivityVideoPlayerBinding>() {
 	private var playbackPosition: Long = 0L
 	private var playWhenReady: Boolean = true
 
-	/** Current playback position in ms (B8 reads this for history/resume). */
+	@Inject
+	lateinit var historyDao: VideoHistoryDao
+
+	// History identity for the playing episode (B8): carried by the intent
+	// from the details screen. When absent (no episode context), nothing is
+	// saved and playback simply starts at 0.
+	private var historySourceId: Long = 0L
+	private var historyAnimeUrl: String? = null
+	private var historyAnimeTitle: String? = null
+	private var historyAnimeThumbnail: String? = null
+	private var historyEpisodeUrl: String? = null
+	private var historyEpisodeName: String? = null
+	private var historyEpisodeNumber: Float = 0f
+
+	/** Last known episode length in ms (0 = unknown); kept across release. */
+	private var playbackDurationMs: Long = 0L
+
+	/** Own IO scope for history writes (no lifecycle-runtime-ktx in the app). */
+	private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+	private val saveHandler = Handler(Looper.getMainLooper())
+	private val periodicSaveRunnable = Runnable {
+		saveHistory()
+		schedulePeriodicSave()
+	}
+
+	/** Current playback position in ms (what B8 saves to history). */
 	val currentPositionMs: Long get() = player?.currentPosition ?: playbackPosition
 
 	private val playerListener = object : Player.Listener {
@@ -82,8 +122,16 @@ class VideoPlayerActivity : BaseActivity<ActivityVideoPlayerBinding>() {
 		videos = if (json.isBlank()) emptyList() else json.toVideoList()
 		currentIndex = savedInstanceState?.getInt(EXTRA_INDEX)
 			?: intent.getIntExtra(EXTRA_INDEX, 0)
-		playbackPosition = savedInstanceState?.getLong(EXTRA_POSITION) ?: 0L
+		playbackPosition = savedInstanceState?.getLong(EXTRA_POSITION)
+			?: intent.getLongExtra(EXTRA_RESUME_POSITION, 0L)
 		playWhenReady = savedInstanceState?.getBoolean(EXTRA_PLAY_WHEN_READY) ?: true
+		historySourceId = intent.getLongExtra(EXTRA_SOURCE_ID, 0L)
+		historyAnimeUrl = intent.getStringExtra(EXTRA_ANIME_URL)
+		historyAnimeTitle = intent.getStringExtra(EXTRA_ANIME_TITLE)
+		historyAnimeThumbnail = intent.getStringExtra(EXTRA_ANIME_THUMBNAIL)
+		historyEpisodeUrl = intent.getStringExtra(EXTRA_EPISODE_URL)
+		historyEpisodeName = intent.getStringExtra(EXTRA_EPISODE_NAME)
+		historyEpisodeNumber = intent.getFloatExtra(EXTRA_EPISODE_NUMBER, 0f)
 		val title = intent.getStringExtra(EXTRA_TITLE)
 		val current = videos.getOrNull(currentIndex)
 		if (current == null || !current.isPlayable()) {
@@ -100,11 +148,20 @@ class VideoPlayerActivity : BaseActivity<ActivityVideoPlayerBinding>() {
 	override fun onStart() {
 		super.onStart()
 		initializePlayer()
+		schedulePeriodicSave()
 	}
 
 	override fun onStop() {
+		saveHandler.removeCallbacks(periodicSaveRunnable)
 		releasePlayer()
+		saveHistory()
 		super.onStop()
+	}
+
+	override fun onDestroy() {
+		saveHandler.removeCallbacks(periodicSaveRunnable)
+		ioScope.cancel()
+		super.onDestroy()
 	}
 
 	override fun onSaveInstanceState(outState: Bundle) {
@@ -186,11 +243,62 @@ class VideoPlayerActivity : BaseActivity<ActivityVideoPlayerBinding>() {
 	private fun releasePlayer() {
 		val exoPlayer = player ?: return
 		playbackPosition = exoPlayer.currentPosition
+		playbackDurationMs = exoPlayer.duration.takeIf { it > 0 } ?: playbackDurationMs
 		playWhenReady = exoPlayer.playWhenReady
 		exoPlayer.removeListener(playerListener)
 		exoPlayer.release()
 		viewBinding.playerView.player = null
 		player = null
+	}
+
+	/** Schedules the next periodic history save while the player is alive. */
+	private fun schedulePeriodicSave() {
+		if (player == null) return
+		saveHandler.removeCallbacks(periodicSaveRunnable)
+		saveHandler.postDelayed(periodicSaveRunnable, SAVE_INTERVAL_MS)
+	}
+
+	/**
+	 * Writes the current watch position to [VideoHistoryDao] (B8).
+	 *
+	 * Called every [SAVE_INTERVAL_MS] while playing and once when the player
+	 * is left ([onStop]). Best-effort: a failed write never interrupts
+	 * playback. A position of 0 is not saved (opening an episode and leaving
+	 * immediately creates no row); a position past
+	 * `VIDEO_RESUME_END_FRACTION` of a known duration is saved as 0, marking
+	 * the episode finished so the next open starts from the beginning.
+	 */
+	private fun saveHistory() {
+		val episodeUrl = historyEpisodeUrl?.takeIf { it.isNotBlank() } ?: return
+		val animeUrl = historyAnimeUrl?.takeIf { it.isNotBlank() } ?: return
+		if (historySourceId == 0L) return
+		val positionMs = currentPositionMs
+		val durationMs = player?.duration?.takeIf { it > 0 } ?: playbackDurationMs
+		if (durationMs > 0) playbackDurationMs = durationMs
+		val finished = isFinishedPosition(positionMs, durationMs)
+		val positionToSave = if (finished) 0L else positionMs
+		if (positionToSave == 0L && !finished) return
+		val now = System.currentTimeMillis()
+		ioScope.launch {
+			runCatching {
+				val existing = historyDao.find(historySourceId, animeUrl, episodeUrl)
+				historyDao.upsert(
+					VideoHistoryEntity(
+						sourceId = historySourceId,
+						animeUrl = animeUrl,
+						animeTitle = historyAnimeTitle.orEmpty(),
+						animeThumbnail = historyAnimeThumbnail,
+						episodeUrl = episodeUrl,
+						episodeName = historyEpisodeName.orEmpty(),
+						episodeNumber = historyEpisodeNumber,
+						positionMs = positionToSave,
+						durationMs = durationMs,
+						createdAt = existing?.createdAt ?: now,
+						updatedAt = now,
+					),
+				)
+			}
+		}
 	}
 
 	/** Switches quality, keeping the current position. */
@@ -272,8 +380,17 @@ class VideoPlayerActivity : BaseActivity<ActivityVideoPlayerBinding>() {
 		const val EXTRA_VIDEOS = "videos"
 		const val EXTRA_INDEX = "selected_index"
 		const val EXTRA_TITLE = "title"
+		const val EXTRA_SOURCE_ID = "source_id"
+		const val EXTRA_ANIME_URL = "anime_url"
+		const val EXTRA_ANIME_TITLE = "anime_title"
+		const val EXTRA_ANIME_THUMBNAIL = "anime_thumbnail"
+		const val EXTRA_EPISODE_URL = "episode_url"
+		const val EXTRA_EPISODE_NAME = "episode_name"
+		const val EXTRA_EPISODE_NUMBER = "episode_number"
+		const val EXTRA_RESUME_POSITION = "resume_position"
 		private const val EXTRA_POSITION = "position"
 		private const val EXTRA_PLAY_WHEN_READY = "play_when_ready"
+		private const val SAVE_INTERVAL_MS = 15_000L
 		private const val MENU_GROUP_QUALITY = 0
 		private const val MENU_GROUP_ACTIONS = 1
 		private const val MENU_EXTERNAL = 10000
@@ -283,10 +400,22 @@ class VideoPlayerActivity : BaseActivity<ActivityVideoPlayerBinding>() {
 			videos: List<Video>,
 			selectedIndex: Int,
 			title: String?,
+			sourceId: Long = 0L,
+			anime: SAnime? = null,
+			episode: SEpisode? = null,
+			resumePositionMs: Long = 0L,
 		): Intent =
 			Intent(context, VideoPlayerActivity::class.java)
 				.putExtra(EXTRA_VIDEOS, videos.serialize())
 				.putExtra(EXTRA_INDEX, selectedIndex)
 				.putExtra(EXTRA_TITLE, title)
+				.putExtra(EXTRA_SOURCE_ID, sourceId)
+				.putExtra(EXTRA_ANIME_URL, anime?.url)
+				.putExtra(EXTRA_ANIME_TITLE, anime?.title)
+				.putExtra(EXTRA_ANIME_THUMBNAIL, anime?.thumbnail_url)
+				.putExtra(EXTRA_EPISODE_URL, episode?.url)
+				.putExtra(EXTRA_EPISODE_NAME, episode?.name)
+				.putExtra(EXTRA_EPISODE_NUMBER, episode?.episode_number ?: 0f)
+				.putExtra(EXTRA_RESUME_POSITION, resumePositionMs)
 	}
 }
