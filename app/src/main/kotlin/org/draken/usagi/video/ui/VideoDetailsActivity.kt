@@ -3,9 +3,12 @@ package org.draken.usagi.video.ui
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.Toast
 import androidx.activity.viewModels
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
@@ -74,6 +77,21 @@ class VideoDetailsActivity : BaseActivity<ActivityVideoDetailsBinding>() {
 	override fun onDestroy() {
 		episodeAdapter = null
 		super.onDestroy()
+	}
+
+	/**
+	 * System bars (BaseActivity is edge-to-edge, mirrors DetailsActivity):
+	 * keep the toolbar below the status bar and the scroll content above the
+	 * navigation bar. The insets are returned unconsumed.
+	 */
+	override fun onApplyWindowInsets(
+		v: View,
+		insets: WindowInsetsCompat,
+	): WindowInsetsCompat {
+		val barsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+		viewBinding.toolbar.updatePadding(top = barsInsets.top)
+		viewBinding.scrollView.updatePadding(bottom = barsInsets.bottom)
+		return insets
 	}
 
 	private fun onAnimeChanged(anime: SAnime?) {
