@@ -991,4 +991,16 @@
 	<string name="video_status_publishing_finished">Publishing finished</string>
 	<string name="video_status_cancelled">Cancelled</string>
 	<string name="video_status_on_hiatus">On hiatus</string>
+	<string name="video_extensions">Video extensions</string>
+	<string name="video_extensions_empty">No video extensions found in this repo</string>
+	<string name="video_extensions_install">Install</string>
+	<string name="video_extensions_update">Update</string>
+	<string name="video_extensions_installed">Installed</string>
+	<string name="video_extensions_downloading">Downloading...</string>
+	<string name="video_extensions_refresh">Refresh</string>
+	<string name="video_extensions_add_repo">Add repo</string>
+	<string name="video_extensions_repo_url_hint">https://.../index.min.json</string>
+	<string name="video_extensions_allow_install">Allow installing apps from Usagi first, then tap Install again</string>
+	<string name="video_extensions_invalid_repo_url">Enter a valid repo URL starting with http:// or https://</string>
+	<string name="video_extensions_nsfw">NSFW</string>
 </resources>
