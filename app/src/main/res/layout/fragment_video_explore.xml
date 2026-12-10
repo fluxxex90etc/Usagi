@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
 	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
 	xmlns:tools="http://schemas.android.com/tools"
 	android:layout_width="match_parent"
 	android:layout_height="match_parent"
@@ -12,6 +13,36 @@
 		android:layout_height="wrap_content"
 		android:layout_marginHorizontal="@dimen/list_spacing_normal"
 		android:layout_marginTop="@dimen/margin_small" />
+
+	<LinearLayout
+		android:id="@+id/layout_continue_watching"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical"
+		android:visibility="gone">
+
+		<TextView
+			android:id="@+id/textView_continue_watching"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginHorizontal="@dimen/list_spacing_normal"
+			android:layout_marginTop="@dimen/margin_small"
+			android:text="@string/video_continue_watching"
+			android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+		<androidx.recyclerview.widget.RecyclerView
+			android:id="@+id/recyclerView_continue"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:clipToPadding="false"
+			android:orientation="horizontal"
+			android:paddingHorizontal="@dimen/list_spacing_normal"
+			android:scrollbars="none"
+			app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+			tools:itemCount="3"
+			tools:listitem="@layout/item_video_history" />
+
+	</LinearLayout>
 
 	<FrameLayout
 		android:layout_width="match_parent"
