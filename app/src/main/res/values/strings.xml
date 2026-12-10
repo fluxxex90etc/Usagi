@@ -969,4 +969,25 @@
 	<string name="duplicate_manga">Already in library</string>
 	<string name="duplicate_manga_summary">Manga \"%1$s\" from \"%2$s\" is already in your favorites. Do you want to continue?</string>
 	<string name="hold_to_scroll">Hold to scroll</string>
+	<!--Video-->
+	<string name="video">Video</string>
+	<string name="video_beta">Video (beta)</string>
+	<string name="video_beta_summary">Browse and watch anime from video extensions</string>
+	<string name="video_no_sources_text">Install a video extension first (e.g. NontonAnimeID) to browse anime.</string>
+	<string name="video_no_results">Nothing found</string>
+	<string name="video_episodes">Episodes</string>
+	<string name="video_choose_quality">Choose quality</string>
+	<string name="video_no_videos">No videos found for this episode</string>
+	<string name="video_player_coming_soon">Player coming in B5: %1$s</string>
+	<string name="video_resume">Resume</string>
+	<string name="video_resume_percent">Resume • %1$d%%</string>
+	<string name="video_add_to_favourites">Add to favourites</string>
+	<string name="video_favourited">Favourited</string>
+	<string name="video_status_unknown">Unknown</string>
+	<string name="video_status_ongoing">Ongoing</string>
+	<string name="video_status_completed">Completed</string>
+	<string name="video_status_licensed">Licensed</string>
+	<string name="video_status_publishing_finished">Publishing finished</string>
+	<string name="video_status_cancelled">Cancelled</string>
+	<string name="video_status_on_hiatus">On hiatus</string>
 </resources>
