@@ -2,8 +2,16 @@ name: Compile check (video)
 
 # B1 spike: compile-only check for the `video` branch.
 # Manually dispatched. Builds the release APK and uploads it as an artifact.
-# Creates NO release and NO tag. The APK is unsigned (no keystore secrets),
-# which is fine for a compile check.
+# Creates NO release and NO tag.
+#
+# NOTE (2026-12-10, run #5): the APK is NOT unsigned. app/build.gradle applies
+# signingConfigs.release to the release build type unconditionally, and the
+# config only gets a storeFile when -PRELEASE_STORE_FILE is passed — so a build
+# without the keystore fails at :app:packageRelease with
+# 'SigningConfig "release" is missing required property "storeFile"'.
+# This workflow therefore decodes the release keystore (same steps and secrets
+# as manual-release.yml) and passes the -P flags. Compile + R8 passed in run #5;
+# only packaging failed for this reason.
 #
 # Setup mirrors .github/workflows/test-on-push.yml (JDK 17 Temurin, Gradle 9.1.0).
 
@@ -32,12 +40,31 @@ jobs:
                 with:
                     gradle-version: '9.1.0'
 
+            -   name: Decode keystore 🔐
+                env:
+                    KEYSTORE_ENC_PASS: ${{ secrets.KEYSTORE_ENC_PASS }}
+                run: |
+                    if [ -n "$KEYSTORE_ENC_PASS" ]; then
+                      openssl enc -d -aes-256-cbc -pbkdf2 -in usagi-clone-release.keystore.enc -out release.keystore -pass env:KEYSTORE_ENC_PASS
+                    else
+                      echo "No keystore found, creating debug keystore"
+                      keytool -genkey -v -keystore release.keystore -alias release \
+                        -keyalg RSA -keysize 2048 -validity 10000 \
+                        -storepass password -keypass password \
+                        -dname "CN=Debug, OU=Debug, O=Debug, L=Debug, S=Debug, C=US"
+                    fi
+
             -   name: Build release app 🚀
                 # NOTE (2026-12-10): plain assembleRelease, same as the proven
                 # manual-release workflow. --rerun-tasks triggered a spurious R8
                 # "type defined multiple times" failure (run #3) that the
                 # Stage A release build never hit.
-                run: ./gradlew assembleRelease --no-daemon --stacktrace
+                run: |
+                    ./gradlew assembleRelease --no-daemon --stacktrace \
+                      -PRELEASE_STORE_FILE=../release.keystore \
+                      -PRELEASE_STORE_PASSWORD="${{ secrets.KEYSTORE_PASSWORD || 'password' }}" \
+                      -PRELEASE_KEY_ALIAS="${{ secrets.KEY_ALIAS || 'release' }}" \
+                      -PRELEASE_KEY_PASSWORD="${{ secrets.KEY_PASSWORD || 'password' }}"
 
             -   name: Upload APK artifact 📦
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
