@@ -980,7 +980,7 @@
 	<string name="video_no_videos">No videos found for this episode</string>
 	<string name="video_open_external">Open in external player</string>
 	<string name="video_no_external_player">No video player app installed</string>
-	<string name="video_player_error">Couldn't play this video</string>
+	<string name="video_player_error">Could not play this video</string>
 	<string name="video_resume">Resume</string>
 	<string name="video_resume_percent">Resume • %1$d%%</string>
 	<string name="video_add_to_favourites">Add to favourites</string>
