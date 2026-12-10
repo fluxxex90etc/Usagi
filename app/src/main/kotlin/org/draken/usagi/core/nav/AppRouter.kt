@@ -104,7 +104,6 @@ import org.draken.usagi.stats.ui.sheet.MangaStatsSheet
 import org.draken.usagi.suggestions.ui.SuggestionsActivity
 import org.draken.usagi.tracker.ui.updates.UpdatesActivity
 import org.draken.usagi.video.ui.VideoDetailsActivity
-import org.draken.usagi.video.ui.VideoExploreActivity
 import org.draken.usagi.video.ui.VideoPlayerActivity
 import tsuki.model.Manga
 import tsuki.model.MangaListFilter
@@ -239,10 +238,6 @@ class AppRouter private constructor(
 	}
 
 	fun openSourcesCatalog() = startActivity(SourcesCatalogActivity::class.java)
-
-	/** Video section (B4). The bottom-nav tab is B6's job; until then the
-	 * explore screen is reached from Settings → Video (beta). */
-	fun openVideoExplore() = startActivity(VideoExploreActivity::class.java)
 
 	fun openVideoDetails(sourceId: Long, anime: SAnime) {
 		startActivity(VideoDetailsActivity.newIntent(contextOrNull() ?: return, sourceId, anime))
