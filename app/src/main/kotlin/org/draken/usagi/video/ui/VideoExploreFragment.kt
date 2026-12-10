@@ -10,12 +10,15 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import dagger.hilt.android.AndroidEntryPoint
+import eu.kanade.tachiyomi.animesource.model.SAnime
 import org.draken.usagi.R
 import org.draken.usagi.core.exceptions.resolve.SnackbarErrorObserver
 import org.draken.usagi.core.nav.router
 import org.draken.usagi.core.ui.BaseFragment
+import org.draken.usagi.core.ui.util.RecyclerViewOwner
 import org.draken.usagi.core.ui.util.SpanSizeResolver
 import org.draken.usagi.core.util.ext.addMenuProvider
 import org.draken.usagi.core.util.ext.consumeAllSystemBarsInsets
@@ -25,6 +28,7 @@ import org.draken.usagi.core.util.ext.systemBarsInsets
 import org.draken.usagi.databinding.FragmentVideoExploreBinding
 import org.draken.usagi.list.ui.adapter.TypedListSpacingDecoration
 import org.draken.usagi.video.LoadedAnimeSource
+import org.draken.usagi.video.data.VideoHistoryEntity
 
 /**
  * Browse video sources (B4). Mirrors [org.draken.usagi.explore.ui.ExploreFragment]:
@@ -34,11 +38,18 @@ import org.draken.usagi.video.LoadedAnimeSource
  * Shown as the NONTON bottom-nav tab (B6) in MainActivity.
  */
 @AndroidEntryPoint
-class VideoExploreFragment : BaseFragment<FragmentVideoExploreBinding>() {
+class VideoExploreFragment :
+	BaseFragment<FragmentVideoExploreBinding>(),
+	RecyclerViewOwner {
 
 	private val viewModel by viewModels<VideoExploreViewModel>()
 	private var adapter: VideoAnimeAdapter? = null
+	private var historyAdapter: VideoHistoryAdapter? = null
 	private var spanSizeResolver: SpanSizeResolver? = null
+
+	/** Re-tapping the NONTON tab scrolls the grid to top (B9, mirrors ExploreFragment). */
+	override val recyclerView: RecyclerView?
+		get() = viewBinding?.recyclerView
 
 	override fun onCreateViewBinding(
 		inflater: LayoutInflater,
@@ -72,6 +83,18 @@ class VideoExploreFragment : BaseFragment<FragmentVideoExploreBinding>() {
 					}
 				}
 			})
+		}
+		historyAdapter = VideoHistoryAdapter { row ->
+			router.openVideoDetails(row.sourceId, row.toAnime())
+		}
+		with(binding.recyclerViewContinue) {
+			adapter = this@VideoExploreFragment.historyAdapter
+			setHasFixedSize(true)
+			layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+		}
+		viewModel.continueWatching.observe(viewLifecycleOwner) { rows ->
+			historyAdapter?.submitList(rows)
+			viewBinding?.layoutContinueWatching?.isVisible = rows.isNotEmpty()
 		}
 		binding.spinnerSource.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
 			override fun onItemSelected(parent: AdapterView<*>, view: View?, position: Int, id: Long) {
@@ -126,7 +149,15 @@ class VideoExploreFragment : BaseFragment<FragmentVideoExploreBinding>() {
 		spanSizeResolver?.detach()
 		spanSizeResolver = null
 		adapter = null
+		historyAdapter = null
 		super.onDestroyView()
+	}
+
+	/** Minimal [SAnime] seed from a history row; details reload from the source. */
+	private fun VideoHistoryEntity.toAnime(): SAnime = SAnime.create().apply {
+		url = animeUrl
+		title = animeTitle
+		thumbnail_url = animeThumbnail
 	}
 
 	private fun onSourcesChanged(sources: List<LoadedAnimeSource>) {
