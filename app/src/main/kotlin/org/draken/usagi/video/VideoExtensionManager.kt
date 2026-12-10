@@ -8,6 +8,7 @@ import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.AnimeSourceFactory
+import org.draken.tsukimix.core.parser.external.ExtensionBridge
 import org.draken.usagi.core.exceptions.PluginLoadException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,10 +27,17 @@ data class LoadedAnimeSource(
 /**
  * Discovers installed Aniyomi anime extensions and loads their [AnimeSource]s.
  *
- * B1 spike: discovery + loading only. No UI, no player, no database.
- * A source is only instantiated here — its network methods are never called,
- * so no [eu.kanade.tachiyomi.network.NetworkHelper] implementation is needed yet
- * (a concrete NetworkHelper + Injekt registration is B2 work).
+ * B2: before any source is loaded, [reload] calls
+ * [org.draken.tsukimix.core.parser.external.ExtensionBridge.initialize], which
+ * registers TsukiMix's concrete [eu.kanade.tachiyomi.network.NetworkHelper]
+ * ([org.draken.tsukimix.core.parser.external.ExtensionNetworkHelper], built from
+ * the manga `@MangaHttpClient` plus the WebView user-agent) in Injekt — the same
+ * instance the manga extensions already use. That is what makes
+ * `AnimeHttpSource.network` (resolved via `injectLazy()`) work for video
+ * sources. The call is idempotent, so it is safe even after the manga runtime
+ * already initialized the bridge at app start.
+ *
+ * No UI, no player, no database yet. Not wired into any UI.
  *
  * Call [listSources] off the main thread; loading an extension dex can do I/O.
  * Follows the same shape as MangaDynamicRepository: a Hilt [Singleton] with the
@@ -38,6 +46,7 @@ data class LoadedAnimeSource(
 @Singleton
 class VideoExtensionManager @Inject constructor(
 	@ApplicationContext private val context: Context,
+	private val injektBridge: ExtensionBridge,
 ) {
 
 	companion object {
@@ -75,6 +84,10 @@ class VideoExtensionManager @Inject constructor(
 
 	/** Re-scans installed packages and reloads every anime extension. */
 	fun reload(): List<LoadedAnimeSource> {
+		// B2: make sure the Injekt NetworkHelper is registered before any source
+		// is instantiated — a source's first fetch resolves it via injectLazy().
+		// Idempotent: a no-op once the manga runtime already initialized it.
+		injektBridge.initialize()
 		_loadErrors.clear()
 		val sources = mutableListOf<LoadedAnimeSource>()
 		val packages = runCatching { getInstalledPackages(context.packageManager) }.getOrElse { e ->
