@@ -976,6 +976,7 @@
 	<string name="video_no_results">Nothing found</string>
 	<string name="video_episodes">Episodes</string>
 	<string name="video_choose_quality">Choose quality</string>
+	<string name="video_continue_watching">Continue watching</string>
 	<string name="video_no_videos">No videos found for this episode</string>
 	<string name="video_open_external">Open in external player</string>
 	<string name="video_no_external_player">No video player app installed</string>
