@@ -31,8 +31,7 @@ import org.draken.usagi.video.LoadedAnimeSource
  * a source picker, a cover grid fed by [VideoExploreViewModel], toolbar search,
  * endless scroll. Tapping a title opens [VideoDetailsActivity].
  *
- * Temporary home is [VideoExploreActivity] (opened from Settings → Video
- * (beta)); the bottom-nav tab is B6's job.
+ * Shown as the NONTON bottom-nav tab (B6) in MainActivity.
  */
 @AndroidEntryPoint
 class VideoExploreFragment : BaseFragment<FragmentVideoExploreBinding>() {
