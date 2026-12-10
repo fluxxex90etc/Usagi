@@ -49,12 +49,12 @@ class VideoPluginClassLoader(
 
 		// 1. Try the system class loader (core java/android classes).
 		if (c == null && systemClassLoader != null) {
-			c = runCatching { systemClassLoader.loadClass(name) }.getOrNull()
+			c = runCatching { systemClassLoader?.loadClass(name) }.getOrNull()
 		}
 
 		// 2. Host-provided packages (Animesource API, network, shared libs).
 		if (c == null && parentPackages.any { name.startsWith(it) }) {
-			c = runCatching { parent.loadClass(name) }.getOrNull()
+			c = runCatching { parent?.loadClass(name) }.getOrNull()
 		}
 
 		// 3. Try the extension dex first, then fall back to the parent for the rest.
@@ -63,7 +63,7 @@ class VideoPluginClassLoader(
 				findClass(name)
 			} catch (_: ClassNotFoundException) {
 				try {
-					parent.loadClass(name)
+					parent?.loadClass(name)
 				} catch (e: ClassNotFoundException) {
 					android.util.Log.w(TAG, "Class not found: $name in both extension dex and parent")
 					throw e
