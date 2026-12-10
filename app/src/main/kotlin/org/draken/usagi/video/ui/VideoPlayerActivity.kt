@@ -1,0 +1,278 @@
+package org.draken.usagi.video.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.view.Menu
+import android.view.MenuItem
+import android.view.View
+import android.widget.Toast
+import androidx.core.net.toUri
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import dagger.hilt.android.AndroidEntryPoint
+import eu.kanade.tachiyomi.animesource.model.SerializableVideo.Companion.serialize
+import eu.kanade.tachiyomi.animesource.model.SerializableVideo.Companion.toVideoList
+import eu.kanade.tachiyomi.animesource.model.Video
+import okhttp3.OkHttpClient
+import org.draken.usagi.R
+import org.draken.usagi.core.ui.BaseActivity
+import org.draken.usagi.databinding.ActivityVideoPlayerBinding
+
+/**
+ * Media3 video player for the video section (B5).
+ *
+ * Plays one [Video] from the list passed via [newIntent] (the whole list
+ * travels as JSON so the quality can be switched in-player). The stream URL
+ * and its HTTP headers come straight from the extension's [Video] — the host
+ * just forwards them (Shiawase lesson: `Referer` must be the embed URL for
+ * VidBasic/MyAsianTV; the extension already puts the right headers in
+ * [Video.headers]). Subtitles come from [Video.subtitleTracks] and are
+ * selectable through the PlayerView controller; a subtitle track that fails
+ * to load never stops the video itself.
+ *
+ * No history is written here — B8 reads [currentPositionMs] and owns the
+ * resume flow. Rotation keeps the current quality + position via
+ * `savedInstanceState`.
+ */
+@OptIn(UnstableApi::class)
+@AndroidEntryPoint
+class VideoPlayerActivity : BaseActivity<ActivityVideoPlayerBinding>() {
+
+	private var player: ExoPlayer? = null
+	private var videos: List<Video> = emptyList()
+	private var currentIndex: Int = 0
+	private var playbackPosition: Long = 0L
+	private var playWhenReady: Boolean = true
+
+	/** Current playback position in ms (B8 reads this for history/resume). */
+	val currentPositionMs: Long get() = player?.currentPosition ?: playbackPosition
+
+	private val playerListener = object : Player.Listener {
+		override fun onPlayerError(error: PlaybackException) {
+			// Only surface the error when playback has actually stopped
+			// (STATE_IDLE). A subtitle-only failure leaves the player
+			// running, so it must not show an error or tear anything down.
+			if (player?.playbackState == Player.STATE_IDLE) {
+				Toast.makeText(
+					this@VideoPlayerActivity,
+					R.string.video_player_error,
+					Toast.LENGTH_LONG,
+				).show()
+			}
+		}
+	}
+
+	override fun onCreate(savedInstanceState: Bundle?) {
+		super.onCreate(savedInstanceState)
+		val json = intent.getStringExtra(EXTRA_VIDEOS).orEmpty()
+		videos = if (json.isBlank()) emptyList() else json.toVideoList()
+		currentIndex = savedInstanceState?.getInt(EXTRA_INDEX)
+			?: intent.getIntExtra(EXTRA_INDEX, 0)
+		playbackPosition = savedInstanceState?.getLong(EXTRA_POSITION) ?: 0L
+		playWhenReady = savedInstanceState?.getBoolean(EXTRA_PLAY_WHEN_READY) ?: true
+		val title = intent.getStringExtra(EXTRA_TITLE)
+		val current = videos.getOrNull(currentIndex)
+		if (current == null || !current.isPlayable()) {
+			Toast.makeText(this, R.string.video_player_error, Toast.LENGTH_SHORT).show()
+			finish()
+			return
+		}
+		setContentView(ActivityVideoPlayerBinding.inflate(layoutInflater))
+		setDisplayHomeAsUp(isEnabled = true, showUpAsClose = false)
+		this.title = title ?: current.displayLabel()
+		viewBinding.playerView.setShowSubtitleButton(true)
+	}
+
+	override fun onStart() {
+		super.onStart()
+		initializePlayer()
+	}
+
+	override fun onStop() {
+		releasePlayer()
+		super.onStop()
+	}
+
+	override fun onSaveInstanceState(outState: Bundle) {
+		outState.putLong(EXTRA_POSITION, currentPositionMs)
+		outState.putInt(EXTRA_INDEX, currentIndex)
+		outState.putBoolean(EXTRA_PLAY_WHEN_READY, player?.playWhenReady ?: playWhenReady)
+		super.onSaveInstanceState(outState)
+	}
+
+	/**
+	 * System bars (BaseActivity is edge-to-edge, mirrors DetailsActivity):
+	 * keep the toolbar below the status bar and the player controller above
+	 * the navigation bar. The insets are returned unconsumed.
+	 */
+	override fun onApplyWindowInsets(
+		v: View,
+		insets: WindowInsetsCompat,
+	): WindowInsetsCompat {
+		val barsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+		viewBinding.toolbar.updatePadding(top = barsInsets.top)
+		viewBinding.playerView.updatePadding(bottom = barsInsets.bottom)
+		return insets
+	}
+
+	override fun onCreateOptionsMenu(menu: Menu): Boolean {
+		videos.forEachIndexed { index, video ->
+			menu.add(MENU_GROUP_QUALITY, index, Menu.NONE, video.displayLabel()).apply {
+				isCheckable = true
+				isChecked = index == currentIndex
+			}
+		}
+		menu.add(MENU_GROUP_ACTIONS, MENU_EXTERNAL, Menu.NONE, R.string.video_open_external)
+		return true
+	}
+
+	override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+		videos.indices.forEach { index ->
+			menu.findItem(index)?.isChecked = index == currentIndex
+		}
+		return super.onPrepareOptionsMenu(menu)
+	}
+
+	override fun onOptionsItemSelected(item: MenuItem): Boolean {
+		return when {
+			item.groupId == MENU_GROUP_QUALITY -> {
+				switchQuality(item.itemId)
+				true
+			}
+			item.itemId == MENU_EXTERNAL -> {
+				openInExternalPlayer()
+				true
+			}
+			else -> super.onOptionsItemSelected(item)
+		}
+	}
+
+	private fun initializePlayer() {
+		if (player != null) return
+		val current = videos.getOrNull(currentIndex) ?: return
+		val dataSourceFactory = OkHttpDataSource.Factory(
+			OkHttpClient.Builder()
+				.connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+				.readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+				.build(),
+		)
+		val exoPlayer = ExoPlayer.Builder(this)
+			.setMediaSourceFactory(DefaultMediaSourceFactory(this, dataSourceFactory))
+			.build()
+		exoPlayer.addListener(playerListener)
+		viewBinding.playerView.player = exoPlayer
+		exoPlayer.setMediaItem(buildMediaItem(current), playbackPosition)
+		exoPlayer.prepare()
+		exoPlayer.playWhenReady = playWhenReady
+		player = exoPlayer
+	}
+
+	private fun releasePlayer() {
+		val exoPlayer = player ?: return
+		playbackPosition = exoPlayer.currentPosition
+		playWhenReady = exoPlayer.playWhenReady
+		exoPlayer.removeListener(playerListener)
+		exoPlayer.release()
+		viewBinding.playerView.player = null
+		player = null
+	}
+
+	/** Switches quality, keeping the current position. */
+	private fun switchQuality(index: Int) {
+		if (index == currentIndex || index !in videos.indices) return
+		val position = player?.currentPosition ?: playbackPosition
+		currentIndex = index
+		player?.let {
+			it.setMediaItem(buildMediaItem(videos[index]), position)
+			it.prepare()
+			it.playWhenReady = true
+		}
+		playbackPosition = position
+		playWhenReady = true
+		invalidateOptionsMenu()
+	}
+
+	/** Opens the current video in an external player (headers cannot be
+	 * forwarded through ACTION_VIEW, so hosts that need a Referer may fail
+	 * there — this is only a fallback). */
+	private fun openInExternalPlayer() {
+		val video = videos.getOrNull(currentIndex) ?: return
+		val intent = Intent(Intent.ACTION_VIEW).apply {
+			setDataAndType(video.videoUrl.toUri(), "video/*")
+		}
+		try {
+			startActivity(Intent.createChooser(intent, getString(R.string.video_open_external)))
+		} catch (_: ActivityNotFoundException) {
+			Toast.makeText(this, R.string.video_no_external_player, Toast.LENGTH_SHORT).show()
+		}
+	}
+
+	private fun buildMediaItem(video: Video): MediaItem {
+		val headers = video.headers?.toMultimap()
+			?.entries
+			?.associate { it.key to (it.value.firstOrNull().orEmpty()) }
+			.orEmpty()
+		val subtitles = video.subtitleTracks
+			.filter { it.url.isNotBlank() }
+			.mapIndexed { index, track ->
+				MediaItem.SubtitleConfiguration.Builder(track.url.toUri())
+					.setMimeType(subtitleMimeType(track.url))
+					.setLanguage(track.lang.ifBlank { null })
+					.setSelectionFlags(if (index == 0) C.SELECTION_FLAG_AUTOSELECT else 0)
+					.build()
+			}
+		return MediaItem.Builder()
+			.setUri(video.videoUrl)
+			.setRequestMetadata(
+				MediaItem.RequestMetadata.Builder().setExtraHeaders(headers).build(),
+			)
+			.setSubtitleConfigurations(subtitles)
+			.build()
+	}
+
+	private fun subtitleMimeType(url: String): String {
+		val path = url.substringBefore('?').substringBefore('#').lowercase()
+		return when {
+			path.endsWith(".vtt") -> MimeTypes.TEXT_VTT
+			path.endsWith(".srt") -> MimeTypes.APPLICATION_SUBRIP
+			path.endsWith(".ass") || path.endsWith(".ssa") -> MimeTypes.TEXT_SSA
+			else -> MimeTypes.TEXT_VTT
+		}
+	}
+
+	private fun Video.isPlayable(): Boolean =
+		videoUrl.isNotBlank() && videoUrl != "null"
+
+	companion object {
+		const val EXTRA_VIDEOS = "videos"
+		const val EXTRA_INDEX = "selected_index"
+		const val EXTRA_TITLE = "title"
+		private const val EXTRA_POSITION = "position"
+		private const val EXTRA_PLAY_WHEN_READY = "play_when_ready"
+		private const val MENU_GROUP_QUALITY = 0
+		private const val MENU_GROUP_ACTIONS = 1
+		private const val MENU_EXTERNAL = 10000
+
+		fun newIntent(
+			context: Context,
+			videos: List<Video>,
+			selectedIndex: Int,
+			title: String?,
+		): Intent =
+			Intent(context, VideoPlayerActivity::class.java)
+				.putExtra(EXTRA_VIDEOS, videos.serialize())
+				.putExtra(EXTRA_INDEX, selectedIndex)
+				.putExtra(EXTRA_TITLE, title)
+	}
+}
