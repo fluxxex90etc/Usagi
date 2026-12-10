@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+	xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	xmlns:tools="http://schemas.android.com/tools"
+	android:layout_width="120dp"
+	android:layout_height="wrap_content"
+	android:layout_margin="2dp"
+	android:background="@drawable/custom_selectable_item_background"
+	android:clipChildren="false"
+	android:orientation="vertical"
+	android:padding="6dp">
+
+	<org.draken.usagi.image.ui.CoverImageView
+		android:id="@+id/imageView_cover"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:background="?colorSurfaceContainer"
+		app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.Usagi.Cover"
+		tools:ignore="ContentDescription"
+		tools:src="@tools:sample/backgrounds/scenic[5]" />
+
+	<TextView
+		android:id="@+id/textView_title"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:elegantTextHeight="false"
+		android:ellipsize="end"
+		android:lines="2"
+		android:paddingVertical="4dp"
+		android:textAppearance="?attr/textAppearanceTitleSmall"
+		android:textColor="?android:attr/textColorPrimary"
+		tools:text="@tools:sample/lorem" />
+
+	<TextView
+		android:id="@+id/textView_episode"
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:ellipsize="end"
+		android:lines="1"
+		android:textAppearance="?attr/textAppearanceBodySmall"
+		android:textColor="?android:attr/textColorSecondary"
+		tools:text="Episode 3 • 42%" />
+
+</LinearLayout>
