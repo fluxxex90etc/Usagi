@@ -33,7 +33,11 @@ jobs:
                     gradle-version: '9.1.0'
 
             -   name: Build release app 🚀
-                run: ./gradlew assembleRelease --rerun-tasks
+                # NOTE (2026-12-10): plain assembleRelease, same as the proven
+                # manual-release workflow. --rerun-tasks triggered a spurious R8
+                # "type defined multiple times" failure (run #3) that the
+                # Stage A release build never hit.
+                run: ./gradlew assembleRelease --no-daemon --stacktrace
 
             -   name: Upload APK artifact 📦
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
