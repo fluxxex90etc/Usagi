@@ -11,6 +11,7 @@ import org.draken.usagi.R
 import org.draken.usagi.core.util.ext.textAndVisible
 import org.draken.usagi.databinding.ItemVideoEpisodeBinding
 import org.draken.usagi.video.data.VideoHistoryEntity
+import org.draken.usagi.video.isResumable
 import java.util.Date
 
 /** One episode row: the episode plus its watched row, if any (B4). */
@@ -22,9 +23,9 @@ data class VideoEpisodeItem(
 /**
  * Episode list for [VideoDetailsActivity] (B4).
  *
- * The subtitle is a light resume indicator (B8 owns the full resume flow):
- * "Resume • 42%" when the episode was watched part-way, otherwise the upload
- * date or the scanlator, when the source provides one.
+ * The subtitle is a light resume indicator (B8): "Resume • 42%" when the
+ * episode was watched part-way (see [isResumable] for the thresholds),
+ * otherwise the upload date or the scanlator, when the source provides one.
  */
 class VideoEpisodeAdapter(
 	private val onClick: (SEpisode) -> Unit,
@@ -57,7 +58,7 @@ class VideoEpisodeAdapter(
 			binding.textViewTitle.text = item.episode.name
 			val history = item.history
 			binding.textViewDescription.textAndVisible = when {
-				history != null && history.positionMs > 0 -> {
+				history != null && history.isResumable() -> {
 					val percent = if (history.durationMs > 0) {
 						(history.positionMs * 100 / history.durationMs).toInt()
 					} else {
