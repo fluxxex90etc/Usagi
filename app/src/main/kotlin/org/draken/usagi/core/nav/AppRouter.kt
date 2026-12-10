@@ -23,6 +23,7 @@ import androidx.fragment.app.findFragment
 import androidx.lifecycle.LifecycleOwner
 import dagger.hilt.android.EntryPointAccessors
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import org.draken.usagi.BuildConfig
 import org.draken.usagi.R
@@ -245,10 +246,29 @@ class AppRouter private constructor(
 	}
 
 	/** Video player (B5): whole quality list travels with the intent so the
-	 * quality can be switched in-player. */
-	fun openVideoPlayer(videos: List<Video>, selectedIndex: Int, title: String?) {
+	 * quality can be switched in-player. The anime/episode identity travels
+	 * too so B8 can save the watch position, and [resumePositionMs] is where
+	 * playback starts (0 = from the beginning). */
+	fun openVideoPlayer(
+		videos: List<Video>,
+		selectedIndex: Int,
+		title: String?,
+		sourceId: Long = 0L,
+		anime: SAnime? = null,
+		episode: SEpisode? = null,
+		resumePositionMs: Long = 0L,
+	) {
 		startActivity(
-			VideoPlayerActivity.newIntent(contextOrNull() ?: return, videos, selectedIndex, title),
+			VideoPlayerActivity.newIntent(
+				contextOrNull() ?: return,
+				videos,
+				selectedIndex,
+				title,
+				sourceId,
+				anime,
+				episode,
+				resumePositionMs,
+			),
 		)
 	}
 
