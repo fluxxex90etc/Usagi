@@ -83,7 +83,7 @@ class VideoExploreFragment : BaseFragment<FragmentVideoExploreBinding>() {
 
 			override fun onNothingSelected(parent: AdapterView<*>) = Unit
 		}
-		addMenuProvider(VideoExploreMenuProvider(viewModel::search))
+		addMenuProvider(VideoExploreMenuProvider(viewModel::search) { router.openVideoExtensions() })
 		viewModel.sources.observe(viewLifecycleOwner, ::onSourcesChanged)
 		viewModel.animes.observe(viewLifecycleOwner) { animes ->
 			adapter?.submitList(animes)
@@ -94,6 +94,13 @@ class VideoExploreFragment : BaseFragment<FragmentVideoExploreBinding>() {
 			viewLifecycleOwner,
 			SnackbarErrorObserver(binding.recyclerView, this),
 		)
+	}
+
+	override fun onResume() {
+		super.onResume()
+		// B7: re-read the source list when coming back from the extensions
+		// screen — a newly installed extension appears without restarting.
+		viewModel.loadSources()
 	}
 
 	override fun onApplyWindowInsets(
