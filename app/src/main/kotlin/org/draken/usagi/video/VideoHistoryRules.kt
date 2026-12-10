@@ -2,7 +2,7 @@ package org.draken.usagi.video
 
 import org.draken.usagi.video.data.VideoHistoryEntity
 
-/**
+/*
  * Resume rules for video history (B8). One place so the player (which writes
  * positions), the details screen (which resumes from them) and the episode
  * list (which shows the "Resume • N%" hint) all agree.
