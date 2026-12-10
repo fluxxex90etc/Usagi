@@ -16,11 +16,11 @@ android {
 	namespace = 'org.draken.usagi'
 
 	defaultConfig {
-		applicationId 'org.draken.usagi'
+		applicationId 'org.draken.usagi.clone'
 		minSdk = 21
 		targetSdk = 37
-		versionCode = 22
-		versionName = '1.2'
+		versionCode = 23
+		versionName = '1.2-clone1'
 		generatedDensities = []
 		testInstrumentationRunner 'org.draken.usagi.HiltTestRunner'
 		ksp {
@@ -31,6 +31,18 @@ android {
 			generateLocaleConfig false
 		}
 	}
+		signingConfigs {
+		release {
+			// Only configure signing if properties are provided
+			if (project.hasProperty('RELEASE_STORE_FILE')) {
+				storeFile file(RELEASE_STORE_FILE)
+				storePassword RELEASE_STORE_PASSWORD
+				keyAlias RELEASE_KEY_ALIAS
+				keyPassword RELEASE_KEY_PASSWORD
+			}
+		}
+	}
+
 	dependenciesInfo {
 		includeInApk = false
 		includeInBundle = false
@@ -42,6 +54,7 @@ android {
 		release {
 			minifyEnabled true
 			shrinkResources true
+			signingConfig signingConfigs.release
 			proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
 		}
 	}
