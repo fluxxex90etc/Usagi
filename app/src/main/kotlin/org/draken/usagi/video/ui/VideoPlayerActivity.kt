@@ -50,6 +50,9 @@ import org.draken.usagi.databinding.ActivityVideoPlayerBinding
 class VideoPlayerActivity : BaseActivity<ActivityVideoPlayerBinding>() {
 
 	private var player: ExoPlayer? = null
+	// Kept so each Video's headers can be applied before its MediaItem is
+	// set (Media3 1.8.1 has no per-item headers on RequestMetadata).
+	private var okHttpDataSourceFactory: OkHttpDataSource.Factory? = null
 	private var videos: List<Video> = emptyList()
 	private var currentIndex: Int = 0
 	private var playbackPosition: Long = 0L
@@ -167,11 +170,13 @@ class VideoPlayerActivity : BaseActivity<ActivityVideoPlayerBinding>() {
 				.readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
 				.build(),
 		)
+		okHttpDataSourceFactory = dataSourceFactory
 		val exoPlayer = ExoPlayer.Builder(this)
-			.setMediaSourceFactory(DefaultMediaSourceFactory(this, dataSourceFactory))
+			.setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
 			.build()
 		exoPlayer.addListener(playerListener)
 		viewBinding.playerView.player = exoPlayer
+		applyVideoHeaders(current)
 		exoPlayer.setMediaItem(buildMediaItem(current), playbackPosition)
 		exoPlayer.prepare()
 		exoPlayer.playWhenReady = playWhenReady
@@ -194,6 +199,7 @@ class VideoPlayerActivity : BaseActivity<ActivityVideoPlayerBinding>() {
 		val position = player?.currentPosition ?: playbackPosition
 		currentIndex = index
 		player?.let {
+			applyVideoHeaders(videos[index])
 			it.setMediaItem(buildMediaItem(videos[index]), position)
 			it.prepare()
 			it.playWhenReady = true
@@ -218,11 +224,22 @@ class VideoPlayerActivity : BaseActivity<ActivityVideoPlayerBinding>() {
 		}
 	}
 
-	private fun buildMediaItem(video: Video): MediaItem {
+	/**
+	 * Applies a Video's HTTP headers to the OkHttp data source (Media3 1.8.1
+	 * has no per-item headers on MediaItem.RequestMetadata, so headers ride
+	 * on the data source as default request properties instead). Called
+	 * before every setMediaItem, so a quality switch to another hoster picks
+	 * up that Video's headers (e.g. the embed-URL Referer VidBasic needs).
+	 */
+	private fun applyVideoHeaders(video: Video) {
 		val headers = video.headers?.toMultimap()
 			?.entries
 			?.associate { it.key to (it.value.firstOrNull().orEmpty()) }
 			.orEmpty()
+		okHttpDataSourceFactory?.setDefaultRequestProperties(headers)
+	}
+
+	private fun buildMediaItem(video: Video): MediaItem {
 		val subtitles = video.subtitleTracks
 			.filter { it.url.isNotBlank() }
 			.mapIndexed { index, track ->
@@ -234,9 +251,6 @@ class VideoPlayerActivity : BaseActivity<ActivityVideoPlayerBinding>() {
 			}
 		return MediaItem.Builder()
 			.setUri(video.videoUrl)
-			.setRequestMetadata(
-				MediaItem.RequestMetadata.Builder().setExtraHeaders(headers).build(),
-			)
 			.setSubtitleConfigurations(subtitles)
 			.build()
 	}
