@@ -125,9 +125,6 @@
 			android:name="org.draken.usagi.details.ui.DetailsClassicActivity"
 			android:exported="false" />
 		<activity
-			android:name="org.draken.usagi.video.ui.VideoExploreActivity"
-			android:exported="false" />
-		<activity
 			android:name="org.draken.usagi.video.ui.VideoDetailsActivity"
 			android:exported="false" />
 		<activity
