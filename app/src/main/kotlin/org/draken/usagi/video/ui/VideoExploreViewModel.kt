@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.draken.usagi.core.ui.BaseViewModel
 import org.draken.usagi.video.LoadedAnimeSource
 import org.draken.usagi.video.VideoRepository
+import org.draken.usagi.video.data.VideoHistoryDao
+import org.draken.usagi.video.data.VideoHistoryEntity
+import org.draken.usagi.video.isResumable
 import javax.inject.Inject
 
 /**
@@ -23,6 +26,7 @@ import javax.inject.Inject
 @HiltViewModel
 class VideoExploreViewModel @Inject constructor(
 	private val repository: VideoRepository,
+	private val historyDao: VideoHistoryDao,
 ) : BaseViewModel() {
 
 	private val _sources = MutableStateFlow<List<LoadedAnimeSource>>(emptyList())
@@ -37,11 +41,23 @@ class VideoExploreViewModel @Inject constructor(
 	private val _hasNextPage = MutableStateFlow(false)
 	val hasNextPage: StateFlow<Boolean> = _hasNextPage.asStateFlow()
 
+	private val _continueWatching = MutableStateFlow<List<VideoHistoryEntity>>(emptyList())
+	val continueWatching: StateFlow<List<VideoHistoryEntity>> = _continueWatching.asStateFlow()
+
+	/** Raw recent rows, kept so the installed-source filter can re-run when sources load. */
+	private var recentRows: List<VideoHistoryEntity> = emptyList()
+
 	private var query: String = ""
 	private var currentPage: Int = 1
 
 	init {
 		loadSources()
+		launchJob(Dispatchers.IO) {
+			historyDao.observeRecent(CONTINUE_WATCHING_LIMIT).collect { rows ->
+				recentRows = rows
+				_continueWatching.value = filterContinueWatching(rows)
+			}
+		}
 	}
 
 	fun loadSources() {
@@ -49,6 +65,7 @@ class VideoExploreViewModel @Inject constructor(
 			val catalogueSources = repository.listSources()
 				.filter { it.source is AnimeCatalogueSource }
 			_sources.value = catalogueSources
+			_continueWatching.value = filterContinueWatching(recentRows)
 			if (_selectedSource.value == null) {
 				catalogueSources.firstOrNull()?.let { selectSource(it) }
 			}
@@ -86,6 +103,16 @@ class VideoExploreViewModel @Inject constructor(
 		loadPage(1)
 	}
 
+	/**
+	 * Only episodes worth resuming from (B8 rule) whose source is still
+	 * installed — tapping one opens its details screen, which needs the
+	 * source to load episodes.
+	 */
+	private fun filterContinueWatching(rows: List<VideoHistoryEntity>): List<VideoHistoryEntity> {
+		val installed = _sources.value.map { it.source.id }.toSet()
+		return rows.filter { it.isResumable() && it.sourceId in installed }
+	}
+
 	private fun catalogueSource(): AnimeCatalogueSource? =
 		_selectedSource.value?.source as? AnimeCatalogueSource
 
@@ -102,5 +129,10 @@ class VideoExploreViewModel @Inject constructor(
 			_hasNextPage.value = result.hasNextPage
 			_animes.value = if (page == 1) result.animes else _animes.value + result.animes
 		}
+	}
+
+	companion object {
+		/** How many recent episodes the "Continue watching" section shows. */
+		private const val CONTINUE_WATCHING_LIMIT = 10
 	}
 }
